@@ -44,10 +44,9 @@ Primary reader output:
 - dist/screenplay-study.html
 - dist/screenplay-study.epub
 
-Deprecated output:
+Unsupported output:
 
-- PDF output is not supported in v0.3. `scripts/export_pdf.py` is retained as
-  historical reference only.
+- PDF output is not supported (removed; EPUB is the mobile reading target).
 
 Intermediate outputs:
 

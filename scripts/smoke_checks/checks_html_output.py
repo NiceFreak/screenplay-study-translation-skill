@@ -20,7 +20,6 @@ def build_checks(tmp_dir: Path, python: str) -> list[SmokeCheck]:
     valid_no_scene_numbers_batch = VALID_NO_SCENE_NUMBERS_BATCH
     batch_html = tmp_dir / "batch.html"
     no_scene_numbers_html = tmp_dir / "no-scene-numbers.html"
-    batch_pdf = tmp_dir / "batch.pdf"
     batch_markers = tmp_dir / "batch-source-markers.json"
     batch_project = tmp_dir / "batch-project.yaml"
     batch_project.write_text(
@@ -40,13 +39,10 @@ def build_checks(tmp_dir: Path, python: str) -> list[SmokeCheck]:
                 f"  marker_inventory: {batch_markers}",
                 f"  html: {batch_html}",
                 "  epub: null",
-                # SKIP: PDF output deprecated in v0.3. See references/decisions.md.
-                "  pdf: null",
                 "",
                 "audit:",
                 "  require_subtitles: false",
                 "  require_structured_markers: true",
-                "  paper_size: A4",
                 "",
             ]
         ),
@@ -138,19 +134,6 @@ def build_checks(tmp_dir: Path, python: str) -> list[SmokeCheck]:
                 "--output",
                 str(batch_markers),
             ],
-        },
-        {
-            "name": "export_valid_batch_pdf",
-            "command": [
-                python,
-                str(SCRIPTS_DIR / "export_pdf.py"),
-                str(batch_html),
-                "--output",
-                str(batch_pdf),
-            ],
-            # SKIP: PDF output deprecated in v0.3. See references/decisions.md.
-            "skip": True,
-            "skip_reason": "PDF output deprecated in v0.3. See references/decisions.md.",
         },
         {
             "name": "audit_valid_batch_outputs",

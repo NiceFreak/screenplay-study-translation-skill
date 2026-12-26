@@ -19,7 +19,6 @@ This skill should be maintained like software, not a pile of one-off scripts.
   logs; keep real `work/signal/` logs ignored as generated project output.
 - Do not let mechanical formatting debt accumulate. Run Ruff on touched scripts when practical.
 - Keep pure formatting changes separate from behavioral changes so reviews can distinguish style churn from logic changes.
-- Drive AI-assisted changes through a task brief and a plan-before-code gate to avoid avoidable rework; see `references/ai_change_workflow.md`.
 
 ## Test And Fixture Data Compliance
 
@@ -121,13 +120,6 @@ These scripts gate structure and output quality:
 - `audit_draft.py`: inspect generated draft batches before formal translation
 - `audit.py`: validate source, HTML output, and optional displayed-page ranges
 - `stage_gate.py`: shared machine-readable pipeline gate checks used by workflow scripts
-
-### Deprecated Output Scripts
-
-These scripts are not part of the normal user workflow. Keep them only for
-historical reference and legacy diagnostics:
-
-- `export_pdf.py`: deprecated PDF export reference retained without deletion
 
 ### Development Fixture Scripts
 

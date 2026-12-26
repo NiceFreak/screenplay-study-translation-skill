@@ -18,20 +18,6 @@ def build_checks(tmp_dir: Path, python: str) -> list[SmokeCheck]:
                 "compileall",
                 "-q",
                 str(SCRIPTS_DIR),
-                "-x",
-                r"export_pdf\.py",
             ],
-        },
-        {
-            "name": "py_compile_export_pdf",
-            "command": [
-                python,
-                "-m",
-                "py_compile",
-                str(SCRIPTS_DIR / "export_pdf.py"),
-            ],
-            # SKIP: PDF output deprecated in v0.3. See references/decisions.md.
-            "skip": True,
-            "skip_reason": "PDF output deprecated in v0.3. See references/decisions.md.",
         },
     ]

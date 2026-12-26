@@ -25,7 +25,6 @@ def project_yaml(
     chinese_title: str,
     screenplay_pdf: str,
     subtitles: str | None,
-    paper_size: str,
     page_offset: int,
 ) -> str:
     return "\n".join(
@@ -47,8 +46,6 @@ def project_yaml(
             "  subtitles_json: work/subtitles.json",
             "  html: dist/screenplay-study.html",
             "  epub: dist/screenplay-study.epub",
-            "  # PDF output is deprecated in v0.3; export_pdf.py is reference-only.",
-            "  pdf: null",
             "",
             "page_mapping:",
             "  title_pages: 1",
@@ -62,7 +59,6 @@ def project_yaml(
             "audit:",
             "  require_subtitles: false",
             "  require_structured_markers: true",
-            f"  paper_size: {yaml_scalar(paper_size)}",
             "  fail_on_missing_required_files: true",
             "",
         ]
@@ -126,7 +122,6 @@ def main() -> int:
     )
     parser.add_argument("--screenplay-pdf", default="inputs/screenplay.pdf")
     parser.add_argument("--subtitles")
-    parser.add_argument("--paper-size", default="A4")
     parser.add_argument("--displayed-page-offset", type=int, default=-1)
     parser.add_argument(
         "--force", action="store_true", help="Overwrite existing project.yaml."
@@ -157,7 +152,6 @@ def main() -> int:
             chinese_title=args.chinese_title,
             screenplay_pdf=args.screenplay_pdf,
             subtitles=args.subtitles,
-            paper_size=args.paper_size,
             page_offset=args.displayed_page_offset,
         ),
         encoding="utf-8",

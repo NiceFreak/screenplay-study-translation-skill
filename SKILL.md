@@ -142,9 +142,8 @@ Audit all markers against output before finalization.
   metadata, or inline markup. Do not flatten source formatting signals into
   ordinary prose when source evidence shows they affect how the screenplay reads
   on the page.
-- Do not produce PDF output. PDF is deprecated in v0.3; EPUB is the supported
-  mobile reading output. `scripts/export_pdf.py` is retained only as historical
-  reference.
+- Do not produce PDF output. PDF export is unsupported and removed; EPUB is the
+  supported mobile reading output.
 - Audit and final outputs are different presentations of the same formal translation: audit may show engineering metadata; final output hides technical noise.
 
 -----

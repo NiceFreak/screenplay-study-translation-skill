@@ -192,20 +192,12 @@ When a new failure mode is discovered:
 
 -----
 
-## Deprecated PDF Output
+## Unsupported PDF Output
 
 ### PDF Export Is Requested
 
-- PDF output is deprecated in v0.3.
-- Use EPUB for mobile reading output.
-- Keep `scripts/export_pdf.py` only as historical reference; do not route normal
-  project delivery through it.
-
-### Legacy PDF Artifact Exists
-
-- Treat old PDF files as legacy artifacts, not supported current outputs.
-- Do not compare legacy generated PDF page counts with source screenplay PDF
-  page counts as a current validation requirement.
+- PDF output is unsupported and removed in v0.3+.
+- Use HTML for desktop/web reading and EPUB (`scripts/export_epub.py`) for mobile reading output.
 
 -----
 

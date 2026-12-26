@@ -15,8 +15,6 @@ outputs:
   subtitles_json: work/subtitles.json
   html: dist/screenplay-study.html
   epub: dist/screenplay-study.epub
-  # PDF output is deprecated in v0.3; export_pdf.py is reference-only.
-  pdf: null
 
 page_mapping:
   title_pages: 1
@@ -30,5 +28,4 @@ translation:
 audit:
   require_subtitles: false
   require_structured_markers: true
-  paper_size: A4
   fail_on_missing_required_files: true

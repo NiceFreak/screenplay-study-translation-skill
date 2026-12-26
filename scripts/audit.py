@@ -371,46 +371,6 @@ def check_html(
     return findings
 
 
-def check_pdf(
-    project_file: Path, config: dict[str, Any], pdf_override: str | None
-) -> list[Finding]:
-    # Legacy PDF output audit is retained for historical artifacts only.
-    findings: list[Finding] = []
-    outputs = section(config, "outputs")
-    audit = section(config, "audit")
-    pdf_path = resolve_path(project_file, pdf_override or outputs.get("pdf"))
-    if pdf_path is None:
-        findings.append(Finding("INFO", "pdf.skip", "no PDF path configured"))
-        return findings
-    if not pdf_path.exists():
-        findings.append(Finding("WARN", "pdf.missing", str(pdf_path)))
-        return findings
-
-    data = pdf_path.read_bytes().decode("latin1", errors="ignore")
-    counts = [int(value) for value in re.findall(r"/Count\s+(\d+)", data)]
-    boxes = re.findall(r"/MediaBox\s*\[\s*0\s+0\s+([0-9.]+)\s+([0-9.]+)\s*\]", data)
-    findings.append(Finding("INFO", "pdf.file", str(pdf_path)))
-    if counts:
-        findings.append(Finding("INFO", "pdf.pages", str(max(counts))))
-    if boxes:
-        width, height = map(float, boxes[0])
-        width_mm = round(width * 25.4 / 72, 1)
-        height_mm = round(height * 25.4 / 72, 1)
-        findings.append(Finding("INFO", "pdf.size_mm", f"{width_mm}x{height_mm}"))
-        if audit.get("paper_size") == "A4" and (
-            abs(width_mm - 210.0) > 1 or abs(height_mm - 297.0) > 1
-        ):
-            findings.append(
-                Finding(
-                    "FAIL",
-                    "pdf.paper_size",
-                    f"expected=A4 actual={width_mm}x{height_mm}",
-                )
-            )
-
-    return findings
-
-
 def load_marker_inventory(
     project_file: Path, config: dict[str, Any]
 ) -> tuple[Path | None, dict[str, Any] | None]:
@@ -531,7 +491,6 @@ def check_marker_inventory(
 def run(
     project_file: Path,
     html: str | None,
-    pdf: str | None,
     allow_missing_inputs: bool,
     display_page_start: int | None = None,
     display_page_end: int | None = None,
@@ -542,7 +501,6 @@ def run(
     findings.extend(
         check_html(project_file, config, html, display_page_start, display_page_end)
     )
-    findings.extend(check_pdf(project_file, config, pdf))
     findings.extend(
         check_marker_inventory(
             project_file, config, html, display_page_start, display_page_end
@@ -557,7 +515,6 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("project", type=Path, help="Path to project.yaml")
     parser.add_argument("--html", help="Override HTML output path")
-    parser.add_argument("--pdf", help="Override legacy PDF output path (deprecated)")
     parser.add_argument(
         "--display-page-start",
         type=int,
@@ -586,7 +543,6 @@ def main(argv: list[str] | None = None) -> int:
     findings = run(
         args.project.expanduser().resolve(),
         args.html,
-        args.pdf,
         args.allow_missing_inputs,
         args.display_page_start,
         args.display_page_end,

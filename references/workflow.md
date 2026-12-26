@@ -251,15 +251,11 @@ artifact is static HTML.
 
 Static publishing should happen only after `scripts/finalize_html.py` and HTML audit pass. Keep generated project outputs out of the skill repository unless the user is intentionally publishing a specific reading edition.
 
-## 8. EPUB Mobile Output And Deprecated PDF
+## 8. EPUB Mobile Output
 
-EPUB is the supported mobile reading output in v0.3. Generate it from the final
-HTML with `scripts/export_epub.py` after the final HTML audit passes.
-
-PDF output is deprecated. `scripts/export_pdf.py` is retained for historical
-reference only and must not be part of the normal user workflow.
-
-HTML remains the default review and desktop delivery format.
+EPUB is the supported mobile reading output. Generate it from the final HTML
+with `scripts/export_epub.py` after the final HTML audit passes. HTML remains
+the default review and desktop delivery format (PDF output is unsupported).
 
 ## 9. Final Audit
 
