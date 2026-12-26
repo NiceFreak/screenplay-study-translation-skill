@@ -266,11 +266,13 @@ def main() -> None:
         if "SKIP translated-p002-002" not in res2.stdout or len(STATE.calls) != calls_before:
             raise SystemExit("Expected checkpoint skip with zero new API calls")
 
-        # 3. Verify cost_report.py includes runtime_usage with local_api_calls=2, observed_remote_usd=0.0, saved >= 45%
+        # 3. Verify cost_report.py includes runtime_usage with local_api_calls=2, no fake USD table, saved >= 45%
         run_cmd([PYTHON, str(SCRIPTS_DIR / "cost_report.py"), str(proj_yaml)])
         cost_data = json.loads((proj_dir / "work" / "reports" / "cost-report.json").read_text(encoding="utf-8"))
         rt = cost_data.get("runtime_usage") or {}
-        if not rt.get("available") or rt.get("local_api_calls") != 2 or rt.get("observed_remote_usd") != 0.0:
+        if "cost_estimate" in cost_data or "observed_remote_usd" in rt:
+            raise SystemExit(f"Expected obsolete USD billing fields removed, got: {cost_data}")
+        if not rt.get("available") or rt.get("local_api_calls") != 2 or rt.get("total_tokens") != 710:
             raise SystemExit(f"Unexpected runtime_usage: {rt}")
         if rt.get("slim_output_saved_pct", 0.0) < 45.0:
             raise SystemExit(f"Expected significant slim output byte savings, got {rt}")

@@ -175,13 +175,13 @@ Use that package as the default agent context instead of reading full
 `references/batch_context.md`. If the package is insufficient, inspect only the
 specific upstream artifact slice needed for the current batch ambiguity.
 
-Use `scripts/cost_report.py` as a read-only observation tool when estimating
-token and artifact size. Its output is not billing data and must not become a
+Use `scripts/cost_report.py` as a read-only observation tool to summarize
+recorded runtime LLM token/time telemetry (`work/logs/llm-usage.jsonl`) and
+local artifact volume. Its output is not billing data and must not become a
 validation gate.
 
 For final delivery, `scripts/finalize_html.py` runs `cost_report.py`
-automatically after HTML audit passes. The USD estimate uses detected or
-default model pricing metadata and may be manually overridden only when needed.
+automatically after HTML audit passes.
 
 Exploratory or overlapping draft batches may be created while choosing the
 formal batch range. Once the formal range is selected, delete abandoned or

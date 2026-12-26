@@ -208,7 +208,7 @@ python3 scripts/finalize_html.py my-film-project/project.yaml my-film-project/wo
 python3 scripts/export_epub.py my-film-project/project.yaml
 ```
 
-`finalize_html.py` 会在最终 HTML 审计通过后自动导出 `work/reports/cost-report.json`，其中包含项目级 token 和美元成本估算。该报告基于本地 batch context 和译文 artifact，不是 API 账单。
+`finalize_html.py` 会在最终 HTML 审计通过后自动导出 `work/reports/cost-report.json`，记录实际跑批记录的运行时 Token/耗时统计（`work/logs/llm-usage.jsonl`）以及本地中间产物体积统计，不再内置易过时的云端模型价目表或虚构美元账单。
 
 ## Repository Map
 

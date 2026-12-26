@@ -41,21 +41,10 @@ audit:
   fail_on_missing_required_files: true
 ```
 
-Cost reports are generated automatically during finalization. Advanced users may
-override the default model/pricing estimate in `project.yaml`:
-
-```yaml
-cost_estimate:
-  model: MODEL_NAME
-  input_usd_per_million_tokens: 0.0
-  output_usd_per_million_tokens: 0.0
-  overhead_multiplier: 1.0
-  pricing_source: "manual current pricing"
-```
-
-These values are only used by `scripts/cost_report.py` to override the automatic
-rough project-scale USD estimate. They are not billing data and should be
-updated only when deliberately overriding the built-in pricing snapshot.
+Usage and artifact-volume reports (`work/reports/cost-report.json`) are
+generated automatically during finalization from `work/logs/llm-usage.jsonl`
+and local artifact sizes; no hardcoded model pricing fields are needed in
+`project.yaml`.
 
 ## Chinese Title
 

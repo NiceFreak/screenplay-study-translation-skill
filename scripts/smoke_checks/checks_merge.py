@@ -400,11 +400,10 @@ def build_checks(tmp_dir: Path, python: str) -> list[SmokeCheck]:
                     "import json; from pathlib import Path; "
                     f"path=Path({str(merge_project_dir / 'work' / 'reports' / 'cost-report.json')!r}); "
                     "data=json.loads(path.read_text(encoding='utf-8')); "
-                    "estimate=data.get('cost_estimate', {}); "
-                    "ok=estimate.get('status')=='estimated' "
-                    "and estimate.get('estimated_total_usd') is not None "
-                    "and estimate.get('not_billing_authority') is True; "
-                    "raise SystemExit(0 if ok else 'finalize cost report missing estimate')"
+                    "ok=data.get('kind')=='cost_observation_report' "
+                    "and 'cost_estimate' not in data "
+                    "and data.get('summary', {}).get('groups', {}).get('translated_batches', {}).get('count', 0) >= 1; "
+                    "raise SystemExit(0 if ok else 'finalize cost report contract invalid')"
                 ),
             ],
         },

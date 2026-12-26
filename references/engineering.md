@@ -106,7 +106,7 @@ These are the scripts an agent is most likely to use in a real project:
 - `package_batch_context.py`: create compact read-only current-batch context packages for low-token translation
 - `slim_batch_io.py`: deterministically prefill unambiguous screenplay markers/cues, pack slim LLM payloads, and reconstruct formal batch JSON
 - `translate_batch.py`: execute stateless slim-I/O batch translation against local (LM Studio) or remote OpenAI-compatible endpoints with targeted validation repair and usage ledger logging
-- `cost_report.py`: create read-only artifact-size observation and runtime LLM usage/cost reports
+- `cost_report.py`: create read-only runtime LLM token/time usage and local artifact-volume observation reports
 - `merge_batches.py`: merge validated translated batches before final full-project reader output
 - `build_html.py`: build batch or final HTML while preserving structured markers
 - `finalize_html.py`: validate final batch, build HTML, audit output, and optionally clean transient files
@@ -189,10 +189,10 @@ Do not use `--allow-missing-inputs` for real project delivery audits.
   full upstream artifacts. Escalate to full files only for a specific current
   batch ambiguity.
 - `finalize_html.py` runs `cost_report.py` automatically after final HTML audit
-  passes, before EPUB export. The report includes rough artifact-size/token observation and a
-  project-level USD estimate from the detected or default model pricing
-  snapshot. It is not billing data, a validation gate, or permission to reduce
-  source context.
+  passes, before EPUB export. The report summarizes recorded runtime LLM token
+  and wall-clock telemetry (`work/logs/llm-usage.jsonl`) plus local artifact
+  byte/token volume. It contains no hardcoded cloud pricing tables and is never
+  a validation gate or permission to reduce source context.
 - Use `plan_batches.py` only for advisory range planning. It must not override
   runtime batch execution constraints.
 - For long translation runs, resume one validated batch step at a time instead
