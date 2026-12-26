@@ -74,6 +74,14 @@ It does NOT define pipeline stages or AI behavior rules.
 - For formal batch translation, prefer a current-range batch context package
   when available; it is a token-saving read-only summary, not a validation gate
   or a replacement for batch validation.
+- When the user asks to run batch translation through a local or custom
+  OpenAI-compatible model endpoint (for example LM Studio or Ollama at
+  `http://127.0.0.1:1234/v1`, typically after Batch 1 establishes
+  `work/style-profile.json` and reader preview tone), `scripts/translate_batch.py`
+  (paired with `scripts/slim_batch_io.py`) provides deterministic marker
+  prefill, slim JSON I/O, Batch-1 prose anchoring, `validate_batch.py --final`
+  verification, and `work/logs/llm-usage.jsonl` logging within the execution
+  boundaries of `AI_AGENT_CONTRACT.md`.
 - When subtitles provide a proper noun translation, that translation takes
   priority over AI judgment. It must be recorded in references/terminology.md
   and applied consistently across all batches.

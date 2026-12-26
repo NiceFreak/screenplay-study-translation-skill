@@ -175,6 +175,15 @@ Use that package as the default agent context instead of reading full
 `references/batch_context.md`. If the package is insufficient, inspect only the
 specific upstream artifact slice needed for the current batch ambiguity.
 
+When running with a local or custom OpenAI-compatible model server (typically
+for Batches 2..N after Batch 1 establishes `work/style-profile.json` and the
+accepted preview), `scripts/translate_batch.py` automates draft/context
+preparation, `scripts/slim_batch_io.py` deterministic prefill and slim JSON
+packing, Batch-1 non-dialogue style anchoring, `validate_batch.py --final`
+verification with single-pass targeted entry repair, and usage logging to
+`work/logs/llm-usage.jsonl`. Execution scope and continuation permissions remain
+governed solely by `AI_AGENT_CONTRACT.md`.
+
 Use `scripts/cost_report.py` as a read-only observation tool to summarize
 recorded runtime LLM token/time telemetry (`work/logs/llm-usage.jsonl`) and
 local artifact volume. Its output is not billing data and must not become a

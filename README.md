@@ -13,8 +13,8 @@
 - **一条可审计的流水线**：PDF 抽取 → 标记扫描 → 分批翻译 → 逐批校验 → 生成 HTML/EPUB → 终审。每一步都有脚本和检查，而不是把整本剧本丢给模型黑箱产出。
 - **明确的 AI 行为契约**（`AI_AGENT_CONTRACT.md`）：规定批次边界、停止条件和人工复核点，防止模型擅自跑飞或跳过验证。
 - **静态流程规范**（`AI_AGENT_PROJECT_SPEC.md`）：固定每个阶段产出的文件和数据结构。
-- **二十多个 Python 脚本**：抽取、扫描、打包上下文、校验、构建、合并、审计、成本估算等，主体只依赖标准库。
-- **领域知识库**（`references/`）：行业剧本格式惯例、术语表、校验规则、排障与设计决策。
+- **二十多个 Python 脚本**：抽取、扫描、打包上下文、瘦身跑批、校验、构建、合并、审计、用量统计等，主体只依赖标准库。
+- **领域知识库**（`references/`）：行业剧本格式惯例、术语表、校验规则、排障与成本观测说明。
 - **合成 fixture + 回归测试 + CI**：全部用不含版权的合成数据，保证流程可复现、可回归。
 
 ## Scope
@@ -111,7 +111,30 @@ Codex 会从最终 HTML 生成 `dist/screenplay-study.epub`。
 
 这句话视为明确授权 continuous batch execution：Codex 会从下一批开始逐批翻译、验证和生成预览；只要没有 FAIL、UNCERTAIN、工具错误或范围不清，就自动运行到最终 HTML/EPUB 交付。
 
+若想随时查看项目已记录的运行时 Token 消耗与本地产物体积统计（零 API 消耗），可以发送：
+
+```text
+生成报告。
+```
+
 中文片名是新项目必填输入，用于 HTML 封面和读者可见标题；不要从文件名、字幕名或模型判断推断。高质量中英双语字幕强烈建议提供（英文行用于与剧本对齐，中文行用作对白译文），但技术上可选；没有字幕时，不输出字幕标签，AI 翻译全部元素。
+
+## Execution Modes: Cloud-Only vs. Cloud Anchor + Local LLM
+
+本技能支持两种翻译执行方式，安装后可按手头算力自由选择：
+
+1. **纯云端大模型全程翻译（默认，零额外配置）**
+   直接由宿主 AI 助手（Codex、Claude Code 等）按批次完成第一批预览与后续全部批次。省心、上限高，但整本 100+ 页剧本全程调用前沿商业大模型时 Token 成本较高。
+2. **云端定调 + 本地模型接力（可选，大幅降低长剧本成本）**
+   如果本机运行了兼容 OpenAI `/v1/chat/completions` 接口的本地推理服务（如 **LM Studio**、**Ollama**、**vLLM**、**llama.cpp server** 等），可以把“定基调”和“跑长批”拆开：
+   - **第 1 批仍由云端主力模型完成**（「生成预览」）：建立项目术语底表、`work/style-profile.json`、非对白叙事文风与标签惯例（如 `（画外音）` / `（续）`），并由人工验收首版预览 HTML。
+   - **后续批次交给 `scripts/translate_batch.py` 驱动本地模型执行**：脚本内部通过 `scripts/slim_batch_io.py` 先做确定性零 Token 预填（纯转场、`OMITTED` / `(MORE)`、已知角色名直填），剥离坐标与英文回显（模型输出 JSON 字节数缩减约 75%–80%），并自动提取第 1 批的非对白译文作为风格锚点喂给本地模型；每批落盘前自动执行 `validate_batch.py --final` 硬闸门校验，仅对偶发失败条目做单轮定向修复，同时将真实 Token 与耗时记入 `work/logs/llm-usage.jsonl`。
+   - **本地模型选型建议**：学习版的动作与场面调度描写完全依赖模型双语表达力，建议选用中英双语扎实的指令微调模型（推荐 14B–30B+ 级别；脚本对 `localhost` / `127.0.0.1` 默认发送 `reasoning_effort="none"` 关闭冗余思考链以提速，如需开启可传 `--allow-reasoning`）。
+   - **触发方式**：第一批预览验收通过后，既可在对话中直接告知 AI 助手调用本地端点跑完剩余批次：
+     ```text
+     预览通过，后续批次使用本地模型（http://127.0.0.1:1234/v1）继续跑完整本。
+     ```
+     也可以直接在终端运行 `scripts/translate_batch.py`（见下方「Manual Commands」）。
 
 ## Recommended Project Layout
 
@@ -149,9 +172,9 @@ my-film-project/
 2. Extraction：用 `scripts/extract_pdf.py` 抽取 `work/source-lines.json`；如有字幕，用 `scripts/parse_subtitles.py` 生成 `work/subtitles.json`。
 3. Source scan：用 `scripts/scan_markers.py` 生成 `work/source-markers.json`，再用 `scripts/validate_sample.py` 做首轮结构验证。
 4. Setup artifacts：确认 Stage 2 后，建立项目级 terminology、front matter、reader notes 和 `work/style-profile.json`；这些是后续批次的稳定上下文。
-5. Batch translation：默认 5-10 页一批。先用 `scripts/draft_batch.py` 建当前批次草稿，再用 `scripts/package_batch_context.py` 打包当前页范围所需上下文，翻译后写入 `work/batches/translated-pXXX-YYY.json`。
+5. Batch translation：默认 5-10 页一批。既可以由宿主 Agent 用 `scripts/draft_batch.py` + `scripts/package_batch_context.py` 按批次生成 `work/batches/translated-pXXX-YYY.json`，也可以在第一批定调后用 `scripts/translate_batch.py`（内置 `scripts/slim_batch_io.py` 确定性预填与紧凑 I/O）接入本地或远程 OpenAI 兼容端点执行翻译。
 6. Batch validation and preview：每批运行 `scripts/validate_batch.py --final`，用 `scripts/build_html.py` 生成局部 HTML 预览。第一批用于确认整体风格与格式；通过后，用户可显式授权连续批次运行，或只说“翻译下一批”来单批推进。
-7. Finalization：所有批次验证通过后，用 `scripts/merge_batches.py` 合并，用 `scripts/finalize_html.py` 生成 `dist/screenplay-study.html` 并运行 audit，再用 `scripts/export_epub.py` 生成 `dist/screenplay-study.epub`。
+7. Finalization：所有批次验证通过后，用 `scripts/merge_batches.py` 合并，用 `scripts/finalize_html.py` 自动同步阅读说明中的字幕图例与实测专业术语（`scripts/sync_reader_notes.py`）、生成 `dist/screenplay-study.html` 并运行 audit，再用 `scripts/export_epub.py` 生成 `dist/screenplay-study.epub`。
 
 运行控制以 `AI_AGENT_CONTRACT.md` 为准：每批都是独立验证单元；只有用户明确授权 continuous batch execution，Codex 才能在 PASS 后自动进入下一批；遇到 FAIL、UNCERTAIN、工具错误或范围不清必须停止。
 
@@ -192,6 +215,13 @@ python3 scripts/draft_batch.py my-film-project/project.yaml --display-page-start
 python3 scripts/package_batch_context.py my-film-project/project.yaml --display-page-start 1 --display-page-end 5
 ```
 
+（可选）第一批定调后，使用本地 OpenAI 兼容模型（默认 `http://127.0.0.1:1234/v1`，未传 `--model` 时自动探测当前已加载模型）翻译单批或续跑剩余规划批次：
+
+```bash
+python3 scripts/translate_batch.py my-film-project/project.yaml --display-page-start 6 --display-page-end 12
+python3 scripts/translate_batch.py my-film-project/project.yaml --all-planned --base-url http://127.0.0.1:1234/v1
+```
+
 验证 batch、生成预览 HTML、审计页面范围：
 
 ```bash
@@ -220,8 +250,9 @@ AGENTS.md                   # 通用 agent 启动引导（Claude Code、Codex �
 agents/openai.yaml          # Codex 平台的 UI 元数据
 assets/                     # 示例配置和合成 fixture
 examples/                   # 端到端可复现的快速上手示例（合成剧本）
-references/                 # 工作流、术语、校验、行业惯例、排障和设计决策
-scripts/                    # 抽取、扫描、打包、校验、构建、合并和审计脚本
+references/                 # 工作流、术语、校验、行业惯例、排障与成本观测说明
+docs/archive/               # 已完成使命的历史架构与评估备忘归档
+scripts/                    # 抽取、扫描、打包、瘦身跑批、校验、构建、合并和审计脚本
 ```
 
 本仓库只存放技能本体、脚本、规则和合成 fixture。请不要提交真实剧本 PDF、字幕文件，或生成的真实项目 `work/`、`dist/` 成果。
@@ -235,7 +266,7 @@ ruff check scripts
 ruff format --check scripts
 ```
 
-`scripts/smoke.py` 是主要回归检查，覆盖 extraction、marker scan、subtitle parsing、batch planning、context/cost reports、batch validation、HTML build、reflow、front matter、reader notes、scene-number/no-scene-number rendering、merge/finalize 和 audit。
+`scripts/smoke.py` 是主要回归检查，覆盖 extraction、marker scan、subtitle parsing、batch planning、slim-I/O batch translation、context/cost reports、batch validation、HTML build、reflow、front matter、reader notes sync、scene-number/no-scene-number rendering、merge/finalize 和 audit。
 
 ## Non-goals
 
