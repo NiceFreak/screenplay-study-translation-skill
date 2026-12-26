@@ -222,6 +222,14 @@ python3 scripts/translate_batch.py my-film-project/project.yaml --display-page-s
 python3 scripts/translate_batch.py my-film-project/project.yaml --all-planned --base-url http://127.0.0.1:1234/v1
 ```
 
+如果上次跑批被强制中断（不是正常 Ctrl-C），残留的 `work/.translate.lock` 会挡住后续运行，并提示 `Workspace lock is stale`。确认没有别的跑批在用这个项目后，用 `--unlock` 清除再重跑：
+
+```bash
+python3 scripts/translate_batch.py my-film-project/project.yaml --unlock
+```
+
+锁的持有进程还在运行时，`--unlock` 会拒绝执行，不会打断正在进行的跑批。
+
 验证 batch、生成预览 HTML、审计页面范围：
 
 ```bash

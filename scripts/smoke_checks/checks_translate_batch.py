@@ -429,6 +429,127 @@ def write_fixture_inputs(pdf_path: Path, ass_path: Path) -> None:
 """
 
 
+LOCK_HARNESS_CODE = """# Synthetic test fixture — contains no copyrighted screenplay or subtitle content.
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPTS_DIR = Path(sys.argv[1])
+WORK_ROOT = Path(sys.argv[2])
+PYTHON = sys.argv[3]
+
+# A model is passed so the lock is reached without contacting any endpoint.
+RUN_ARGS = [
+    "--display-page-start", "1",
+    "--display-page-end", "1",
+    "--model", "synthetic-local-26b",
+    "--base-url", "http://127.0.0.1:9/v1",
+]
+
+
+def run_cmd(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(cmd, text=True, capture_output=True, check=False)
+
+
+def write_lock(lock_path: Path, pid: int) -> None:
+    payload = {"pid": pid, "started_at": "2026-01-01T00:00:00+00:00"}
+    lock_path.write_text(json.dumps(payload) + "\\n", encoding="utf-8")
+
+
+def dead_pid() -> int:
+    proc = subprocess.Popen([PYTHON, "-c", "pass"])
+    proc.wait()
+    return proc.pid
+
+
+def main() -> None:
+    proj_dir = WORK_ROOT / "lock-proj"
+    init = run_cmd([
+        PYTHON, str(SCRIPTS_DIR / "init_project.py"), str(proj_dir),
+        "--title", "Synthetic Lock", "--chinese-title", "合成锁",
+    ])
+    if init.returncode != 0:
+        raise SystemExit("init_project failed:\\n" + init.stdout + init.stderr)
+    proj_yaml = proj_dir / "project.yaml"
+    lock_path = proj_dir / "work" / ".translate.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    translate = [PYTHON, str(SCRIPTS_DIR / "translate_batch.py"), str(proj_yaml)]
+
+    def expect(ok: bool, label: str, res: subprocess.CompletedProcess[str]) -> None:
+        if not ok:
+            raise SystemExit(f"{label}\\nSTDOUT:\\n{res.stdout}\\nSTDERR:\\n{res.stderr}")
+
+    # A live owner (this process) blocks a run and refuses --unlock.
+    write_lock(lock_path, os.getpid())
+    blocked = run_cmd(translate + RUN_ARGS)
+    expect(
+        blocked.returncode != 0
+        and "another translation process" in blocked.stderr
+        and lock_path.exists(),
+        "Expected a live owner to block a run",
+        blocked,
+    )
+    live_unlock = run_cmd(translate + ["--unlock"])
+    expect(
+        live_unlock.returncode != 0
+        and "still running" in live_unlock.stderr
+        and lock_path.exists(),
+        "Expected --unlock to refuse a live owner",
+        live_unlock,
+    )
+
+    # A stale owner (process already gone) is named as stale with the --unlock hint.
+    write_lock(lock_path, dead_pid())
+    stale = run_cmd(translate + RUN_ARGS)
+    expect(
+        stale.returncode != 0
+        and "no longer running" in stale.stderr
+        and "--unlock" in stale.stderr
+        and lock_path.exists(),
+        "Expected a stale lock to block a run with the --unlock hint",
+        stale,
+    )
+
+    # --unlock clears a stale lock and leaves nothing behind.
+    cleared = run_cmd(translate + ["--unlock"])
+    expect(
+        cleared.returncode == 0 and not lock_path.exists(),
+        "Expected --unlock to clear a stale lock",
+        cleared,
+    )
+
+    # An unreadable lock (e.g. a partial write) is reported and can be cleared too.
+    lock_path.write_text("not json", encoding="utf-8")
+    unknown = run_cmd(translate + RUN_ARGS)
+    expect(
+        unknown.returncode != 0
+        and "no readable owner" in unknown.stderr
+        and "--unlock" in unknown.stderr
+        and lock_path.exists(),
+        "Expected an unreadable lock to block a run with the --unlock hint",
+        unknown,
+    )
+    cleared_unknown = run_cmd(translate + ["--unlock"])
+    expect(
+        cleared_unknown.returncode == 0 and not lock_path.exists(),
+        "Expected --unlock to clear an unreadable lock",
+        cleared_unknown,
+    )
+
+    # --unlock with no lock file is a harmless success.
+    none = run_cmd(translate + ["--unlock"])
+    expect(none.returncode == 0, "Expected --unlock without a lock to succeed", none)
+
+
+if __name__ == "__main__":
+    main()
+"""
+
+
 def build_checks(tmp_dir: Path, python: str) -> list[SmokeCheck]:
     work_root = tmp_dir / "translate-batch-check"
     work_root.mkdir(parents=True, exist_ok=True)
@@ -437,9 +558,21 @@ def build_checks(tmp_dir: Path, python: str) -> list[SmokeCheck]:
     )
     harness = work_root / "run_translate_batch_harness.py"
     harness.write_text(HARNESS_CODE, encoding="utf-8")
+    lock_harness = work_root / "run_lock_harness.py"
+    lock_harness.write_text(LOCK_HARNESS_CODE, encoding="utf-8")
     return [
         {
             "name": "translate_batch_slim_pipeline",
             "command": [python, str(harness), str(SCRIPTS_DIR), str(work_root), python],
-        }
+        },
+        {
+            "name": "translate_batch_lock_guard",
+            "command": [
+                python,
+                str(lock_harness),
+                str(SCRIPTS_DIR),
+                str(work_root),
+                python,
+            ],
+        },
     ]

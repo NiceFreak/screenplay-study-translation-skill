@@ -9,6 +9,7 @@ import datetime as dt
 import json
 import os
 import re
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -66,6 +67,79 @@ def resolve_work_dir(project_file: Path, config: dict[str, Any]) -> Path:
     )
 
 
+def read_lock_payload(lock_path: Path) -> dict[str, Any]:
+    try:
+        payload = json.loads(lock_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def owner_is_running(pid: int) -> bool:
+    """Report whether the process that created the lock still exists.
+
+    Signal 0 only probes for existence. On Windows os.kill would terminate the
+    process, so treat every owner as running there and leave clearing to
+    --unlock.
+    """
+    if os.name != "posix":
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def lock_owner_state(lock_path: Path) -> tuple[str, dict[str, Any]]:
+    """Classify the lock file owner as 'running', 'stale', or 'unknown'."""
+    payload = read_lock_payload(lock_path)
+    pid = payload.get("pid")
+    if isinstance(pid, int) and pid > 0:
+        return ("running" if owner_is_running(pid) else "stale"), payload
+    return "unknown", payload
+
+
+def lock_blocked_message(lock_path: Path, state: str, payload: dict[str, Any]) -> str:
+    if state == "running":
+        return (
+            "Workspace locked by another translation process: "
+            f"{lock_path} {json.dumps(payload, ensure_ascii=False)}"
+        )
+    if state == "stale":
+        return (
+            f"Workspace lock is stale: {lock_path} owner pid {payload.get('pid')} "
+            f"(started {payload.get('started_at')}) is no longer running. "
+            "If no other translation is using this project, re-run with --unlock "
+            "to clear it."
+        )
+    return (
+        f"Workspace lock has no readable owner: {lock_path}. "
+        "If no other translation is using this project, re-run with --unlock "
+        "to clear it."
+    )
+
+
+def clear_stale_lock(lock_path: Path) -> int:
+    if not lock_path.exists():
+        print(f"INFO no workspace lock to clear path={lock_path}", flush=True)
+        return 0
+    state, payload = lock_owner_state(lock_path)
+    if state == "running":
+        print(
+            "FAIL workspace lock owner is still running: "
+            f"{lock_path} {json.dumps(payload, ensure_ascii=False)}",
+            file=sys.stderr,
+            flush=True,
+        )
+        return 1
+    lock_path.unlink()
+    print(f"INFO cleared {state} workspace lock path={lock_path}", flush=True)
+    return 0
+
+
 class ExclusiveLock:
     """Atomic file lock preventing concurrent batch writers in the same workspace."""
 
@@ -86,13 +160,9 @@ class ExclusiveLock:
                 str(self.lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644
             )
         except FileExistsError as exc:
-            existing = ""
-            try:
-                existing = self.lock_path.read_text(encoding="utf-8").strip()
-            except OSError:
-                pass
+            state, existing = lock_owner_state(self.lock_path)
             raise RuntimeError(
-                f"Workspace locked by another translation process: {self.lock_path} {existing}"
+                lock_blocked_message(self.lock_path, state, existing)
             ) from exc
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(payload + "\n")
@@ -542,11 +612,22 @@ def main() -> int:
         help="Do not send reasoning_effort='none'.",
     )
     parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument(
+        "--unlock",
+        action="store_true",
+        help=(
+            "Clear a leftover .translate.lock and exit; refuses while its owner "
+            "process is still running."
+        ),
+    )
     args = parser.parse_args()
 
     project_file = args.project.expanduser().resolve()
     config = audit.load_simple_yaml(project_file)
     work_dir = resolve_work_dir(project_file, config)
+    lock_path = work_dir / ".translate.lock"
+    if args.unlock:
+        return clear_stale_lock(lock_path)
 
     ranges: list[tuple[int, int]] = []
     if args.all_planned:
@@ -570,7 +651,7 @@ def main() -> int:
     )
     disable_reasoning = is_local_url(args.base_url) and not args.allow_reasoning
 
-    with ExclusiveLock(work_dir / ".translate.lock"):
+    with ExclusiveLock(lock_path):
         for idx, (start, end) in enumerate(ranges, start=1):
             print(
                 f"== [{idx}/{len(ranges)}] p{start:03d}-{end:03d} model={model}",

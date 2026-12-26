@@ -203,6 +203,21 @@ When a new failure mode is discovered:
 
 ## Process
 
+### Workspace Lock Blocks Translation
+
+- what it looks like: `translate_batch.py` exits with `Workspace locked by
+  another translation process`, `Workspace lock is stale`, or `Workspace lock
+  has no readable owner`.
+- why it happens: a run was killed before it could remove
+  `work/.translate.lock`. A normal Ctrl-C removes it.
+- how to fix it: read the message. `stale` means the owning process is gone, so
+  re-run with `--unlock` to clear the lock. `locked by another translation
+  process` means the owner is still running; wait for it or stop it, because
+  `--unlock` refuses in that case. `no readable owner` means the lock file is
+  damaged, and `--unlock` clears it too.
+- fixture coverage: `translate_batch_lock_guard` in
+  `scripts/smoke_checks/checks_translate_batch.py`.
+
 ### A New Failure Mode Appears
 
 - First classify it: industry convention, project-specific house style, source PDF defect, extraction bug, translation bug, or renderer bug.
