@@ -13,7 +13,7 @@
 - **一条可审计的流水线**：PDF 抽取 → 标记扫描 → 分批翻译 → 逐批校验 → 生成 HTML/EPUB → 终审。每一步都有脚本和检查，而不是把整本剧本丢给模型黑箱产出。
 - **明确的 AI 行为契约**（`AI_AGENT_CONTRACT.md`）：规定批次边界、停止条件和人工复核点，防止模型擅自跑飞或跳过验证。
 - **静态流程规范**（`AI_AGENT_PROJECT_SPEC.md`）：固定每个阶段产出的文件和数据结构。
-- **二十多个 Python 脚本**：抽取、扫描、打包上下文、瘦身跑批、校验、构建、合并、审计、用量统计等，主体只依赖标准库。
+- **三十多个 Python 脚本**：抽取、扫描、打包上下文、瘦身跑批、校验、构建、合并、审计、用量统计等，主体只依赖标准库。
 - **领域知识库**（`references/`）：行业剧本格式惯例、术语表、校验规则、排障与成本观测说明。
 - **合成 fixture + 回归测试 + CI**：全部用不含版权的合成数据，保证流程可复现、可回归。
 
@@ -276,7 +276,7 @@ ruff check scripts
 ruff format --check scripts
 ```
 
-`scripts/smoke.py` 是主要回归检查，覆盖 extraction、marker scan、subtitle parsing、batch planning、slim-I/O batch translation、context/cost reports、batch validation、HTML build、reflow、front matter、reader notes sync、scene-number/no-scene-number rendering、merge/finalize 和 audit。
+`scripts/smoke.py` 是主要回归检查，覆盖 extraction、marker scan、subtitle parsing、batch planning、slim-I/O batch translation、workspace lock 状态、context/cost reports、batch validation、HTML build、reflow、front matter、reader notes sync、scene-number/no-scene-number rendering、merge/finalize 和 audit。
 
 ## Non-goals
 
