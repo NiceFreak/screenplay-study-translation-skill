@@ -107,8 +107,16 @@ def main() -> int:
     if ruff:
         ok = (
             run_check(
-                "ruff",
-                [ruff, "check", "--select", "E4,E7,E9,F", str(SCRIPTS_DIR)],
+                "ruff_check",
+                [ruff, "check", str(SCRIPTS_DIR)],
+                env=env,
+            )
+            and ok
+        )
+        ok = (
+            run_check(
+                "ruff_format",
+                [ruff, "format", "--check", str(SCRIPTS_DIR)],
                 env=env,
             )
             and ok
