@@ -287,8 +287,37 @@ def check_html(
         if hits:
             findings.append(Finding("FAIL", code, f"hits={hits}"))
 
-    subtitle_labels = len(re.findall(r"字幕匹配|字幕差异|字幕未见", plain))
-    subtitles_configured = inputs.get("subtitles") not in {None, ""}
+    content_html = re.sub(
+        r"<(?:style|script)\b[^>]*>.*?</(?:style|script)>",
+        "",
+        text,
+        flags=re.I | re.S,
+    )
+    reader_note_sections = re.findall(
+        r'<section\b[^>]*\bclass=["\'][^"\']*\breader-note\b[^"\']*["\'][^>]*>.*?</section>',
+        content_html,
+        flags=re.I | re.S,
+    )
+    reader_note_plain = strip_tags("\n".join(reader_note_sections))
+    body_html = re.sub(
+        r'<section\b[^>]*\bclass=["\'][^"\']*\breader-note\b[^"\']*["\'][^>]*>.*?</section>',
+        "",
+        content_html,
+        flags=re.I | re.S,
+    )
+    body_plain = strip_tags(body_html)
+
+    body_subtitle_labels = len(
+        re.findall(r"字幕匹配|字幕差异|字幕未见|成片差异|成片未见", body_plain)
+    )
+    raw_reader_note_labels = len(
+        re.findall(r"字幕匹配|字幕差异|字幕未见", reader_note_plain)
+    )
+    subtitle_labels = body_subtitle_labels + raw_reader_note_labels
+    subtitles_json_path = resolve_path(project_file, outputs.get("subtitles_json"))
+    subtitles_configured = (inputs.get("subtitles") not in {None, ""}) or (
+        subtitles_json_path is not None and subtitles_json_path.exists()
+    )
     if subtitle_labels and not subtitles_configured:
         findings.append(
             Finding(
@@ -300,6 +329,28 @@ def check_html(
     elif subtitle_labels:
         findings.append(
             Finding("INFO", "html.subtitle_labels", f"hits={subtitle_labels}")
+        )
+
+    note_scope = reader_note_plain if reader_note_sections else content_html
+    claims_no_subtitles = "未提供参考字幕" in note_scope
+    claims_has_subtitles = bool(
+        re.search(r"已参考双语字幕|已参考提供的中文字幕|对白标识", reader_note_plain)
+    )
+    if claims_no_subtitles and (subtitles_configured or subtitle_labels > 0):
+        findings.append(
+            Finding(
+                "FAIL",
+                "html.reader_note_subtitle_mismatch",
+                "reader_note claims no subtitles while subtitles or divergence badges are present",
+            )
+        )
+    elif claims_has_subtitles and not subtitles_configured:
+        findings.append(
+            Finding(
+                "FAIL",
+                "html.reader_note_subtitle_mismatch",
+                "reader_note claims subtitles while no subtitles are configured",
+            )
         )
 
     duplicate_index_titles = len(re.findall(r"场次索引", plain))

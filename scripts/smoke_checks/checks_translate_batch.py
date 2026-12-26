@@ -274,6 +274,69 @@ def main() -> None:
             raise SystemExit(f"Unexpected runtime_usage: {rt}")
         if rt.get("slim_output_saved_pct", 0.0) < 45.0:
             raise SystemExit(f"Expected significant slim output byte savings, got {rt}")
+
+        # 4. Regression gate: stale init_project reader_notes ('未提供参考字幕') + active subtitles/divergence MUST FAIL audit.py!
+        merged_path = proj_dir / "work" / "batches" / "translated-p001-002.json"
+        run_cmd([
+            PYTHON,
+            str(SCRIPTS_DIR / "merge_batches.py"),
+            "--batch-dir", str(proj_dir / "work" / "batches"),
+            "--output", str(merged_path),
+        ])
+        stale_html = proj_dir / "work" / "stale-reader-note.html"
+        run_cmd([
+            PYTHON,
+            str(SCRIPTS_DIR / "build_html.py"),
+            str(merged_path),
+            "--output", str(stale_html),
+            "--project", str(proj_yaml),
+        ])
+        stale_audit = subprocess.run(
+            [PYTHON, str(SCRIPTS_DIR / "audit.py"), str(proj_yaml), "--html", str(stale_html)],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if stale_audit.returncode == 0 or "FAIL html.reader_note_subtitle_mismatch" not in stale_audit.stdout:
+            raise SystemExit(f"Expected FAIL html.reader_note_subtitle_mismatch on stale reader_notes:\\n{stale_audit.stdout}")
+
+        # 5. Regression gate: v0.3 '成片差异'/'成片未见' badges on a project with no subtitles configured MUST FAIL audit.py!
+        nosub_yaml = proj_dir / "project-nosub.yaml"
+        nosub_yaml.write_text(
+            yaml_text.replace(f"subtitles: {ass_path}", "subtitles: null").replace(
+                "subtitles_json: work/subtitles.json", "subtitles_json: null"
+            ),
+            encoding="utf-8",
+        )
+        nosub_audit = subprocess.run(
+            [PYTHON, str(SCRIPTS_DIR / "audit.py"), str(nosub_yaml), "--html", str(stale_html)],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if nosub_audit.returncode == 0 or "FAIL html.subtitle_labels_without_subtitles" not in nosub_audit.stdout:
+            raise SystemExit(f"Expected FAIL html.subtitle_labels_without_subtitles on v0.3 badges:\\n{nosub_audit.stdout}")
+
+        # 6. Regression gate: finalize_html.py auto-syncs default bootstrap reader_notes.md with subtitle legend + detected terms
+        run_cmd([PYTHON, str(SCRIPTS_DIR / "finalize_html.py"), str(proj_yaml), str(merged_path)])
+        final_html = (proj_dir / "dist" / "screenplay-study.html").read_text(encoding="utf-8")
+        for expected in (
+            "对白标识",
+            "已参考双语字幕，方便对照对白。",
+            "本剧本出现的专业术语",
+            "内景 / 外景",
+            "画外音",
+            "接前",
+            "下页续",
+            "本场删去",
+            "切至",
+            "行尾星号（*）",
+        ):
+            if expected not in final_html:
+                raise SystemExit(f"Missing expected synced reader note item {expected!r} in final HTML")
+        for unexpected in ("未提供参考字幕", "猛切至", "主观镜头", "银幕字幕卡"):
+            if unexpected in final_html:
+                raise SystemExit(f"Unexpected term {unexpected!r} appeared in final HTML")
     finally:
         server.shutdown()
 

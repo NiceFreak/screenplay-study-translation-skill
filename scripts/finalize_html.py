@@ -152,6 +152,15 @@ def main() -> int:
             ],
         ),
         (
+            "sync_reader_notes",
+            [
+                sys.executable,
+                str(SCRIPTS_DIR / "sync_reader_notes.py"),
+                str(project),
+                "--auto",
+            ],
+        ),
+        (
             "build_html",
             [
                 sys.executable,

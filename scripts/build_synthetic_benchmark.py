@@ -543,6 +543,7 @@ def main() -> int:
         )
         print(f"INFO seeded_style_anchor {b1_path}")
 
+    run_step([python, str(SCRIPTS_DIR / "sync_reader_notes.py"), str(proj_yaml)])
     print(f"INFO benchmark_ready {proj_yaml}")
     return 0
 

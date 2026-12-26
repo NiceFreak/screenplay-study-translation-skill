@@ -100,6 +100,7 @@ These are the scripts an agent is most likely to use in a real project:
 - `extract_pdf.py`: extract source text rows and coordinates into `source-lines.json`
 - `scan_markers.py`: build source marker inventory
 - `parse_subtitles.py`: normalize optional subtitles
+- `sync_reader_notes.py`: deterministically sync `references/reader_notes.md` subtitle legend and detected screenplay professional terms from Stage 2+ artifacts
 - `draft_batch.py`: create placeholder translation batches from source lines and markers
 - `plan_batches.py`: suggest deterministic 5-10 page batch ranges without modifying project state
 - `package_batch_context.py`: create compact read-only current-batch context packages for low-token translation
