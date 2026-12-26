@@ -103,7 +103,9 @@ These are the scripts an agent is most likely to use in a real project:
 - `draft_batch.py`: create placeholder translation batches from source lines and markers
 - `plan_batches.py`: suggest deterministic 5-10 page batch ranges without modifying project state
 - `package_batch_context.py`: create compact read-only current-batch context packages for low-token translation
-- `cost_report.py`: create read-only artifact-size and rough token observation reports
+- `slim_batch_io.py`: deterministically prefill unambiguous screenplay markers/cues, pack slim LLM payloads, and reconstruct formal batch JSON
+- `translate_batch.py`: execute stateless slim-I/O batch translation against local (LM Studio) or remote OpenAI-compatible endpoints with targeted validation repair and usage ledger logging
+- `cost_report.py`: create read-only artifact-size observation and runtime LLM usage/cost reports
 - `merge_batches.py`: merge validated translated batches before final full-project reader output
 - `build_html.py`: build batch or final HTML while preserving structured markers
 - `finalize_html.py`: validate final batch, build HTML, audit output, and optionally clean transient files

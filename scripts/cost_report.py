@@ -376,6 +376,105 @@ def build_cost_estimate(
     return estimate
 
 
+def build_runtime_usage_summary(
+    work_dir: Path, config: CostEstimateConfig
+) -> dict[str, Any]:
+    ledger_path = work_dir / "logs" / "llm-usage.jsonl"
+    if not ledger_path.exists():
+        return {
+            "available": False,
+            "ledger_path": str(ledger_path),
+            "note": "No runtime LLM usage ledger recorded; using artifact-size proxy only.",
+        }
+    records: list[dict[str, Any]] = []
+    for line in ledger_path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        try:
+            item = json.loads(stripped)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(item, dict):
+            records.append(item)
+    if not records:
+        return {"available": False, "ledger_path": str(ledger_path)}
+
+    # Keep latest run per batch_id for clean project totals while reporting raw call totals.
+    latest_by_batch: dict[str, dict[str, Any]] = {}
+    for rec in records:
+        bid = str(rec.get("batch_id") or f"call-{len(latest_by_batch)}")
+        latest_by_batch[bid] = rec
+
+    prompt_tokens = sum(int(r.get("prompt_tokens") or 0) for r in records)
+    completion_tokens = sum(int(r.get("completion_tokens") or 0) for r in records)
+    reasoning_tokens = sum(int(r.get("reasoning_tokens") or 0) for r in records)
+    cached_tokens = sum(int(r.get("cached_tokens") or 0) for r in records)
+    elapsed_seconds = round(
+        sum(float(r.get("elapsed_seconds") or 0.0) for r in records), 3
+    )
+    local_calls = sum(
+        int(r.get("calls") or 1) for r in records if r.get("provider_kind") == "local"
+    )
+    remote_calls = sum(
+        int(r.get("calls") or 1) for r in records if r.get("provider_kind") != "local"
+    )
+    observed_usd = 0.0
+    for rec in records:
+        if rec.get("provider_kind") == "local":
+            continue
+        rec_model = str(rec.get("model") or config.model_name or "")
+        pricing = MODEL_PRICING_USD_PER_MILLION_TOKENS.get(rec_model)
+        in_price = (
+            pricing["input"]
+            if pricing
+            else (config.input_usd_per_million_tokens or 0.0)
+        )
+        out_price = (
+            pricing["output"]
+            if pricing
+            else (config.output_usd_per_million_tokens or 0.0)
+        )
+        rec_in = int(rec.get("prompt_tokens") or 0)
+        rec_cached = min(rec_in, int(rec.get("cached_tokens") or 0))
+        rec_out = int(rec.get("completion_tokens") or 0)
+        billable_in = (rec_in - rec_cached) + rec_cached * 0.1
+        observed_usd += (
+            billable_in / 1_000_000 * in_price + rec_out / 1_000_000 * out_price
+        )
+
+    dedup = list(latest_by_batch.values())
+    full_out_bytes = sum(int(r.get("full_batch_bytes") or 0) for r in dedup)
+    slim_out_bytes = sum(int(r.get("slim_output_bytes") or 0) for r in dedup)
+    out_saved_pct = (
+        round((1.0 - slim_out_bytes / full_out_bytes) * 100, 1)
+        if full_out_bytes > 0
+        else 0.0
+    )
+    models_used = sorted({str(r.get("model")) for r in records if r.get("model")})
+    return {
+        "available": True,
+        "ledger_path": str(ledger_path),
+        "batches_recorded": len(latest_by_batch),
+        "records_total": len(records),
+        "local_api_calls": local_calls,
+        "remote_api_calls": remote_calls,
+        "models_used": models_used,
+        "prompt_tokens": prompt_tokens,
+        "cached_tokens": cached_tokens,
+        "completion_tokens": completion_tokens,
+        "reasoning_tokens": reasoning_tokens,
+        "total_tokens": prompt_tokens + completion_tokens,
+        "elapsed_seconds": elapsed_seconds,
+        "entries_prefilled": sum(int(r.get("entries_prefilled") or 0) for r in dedup),
+        "entries_llm": sum(int(r.get("entries_llm") or 0) for r in dedup),
+        "slim_output_bytes": slim_out_bytes,
+        "full_batch_bytes": full_out_bytes,
+        "slim_output_saved_pct": out_saved_pct,
+        "observed_remote_usd": round(observed_usd, 6),
+    }
+
+
 def build_report(
     project_file: Path,
     *,
@@ -427,6 +526,7 @@ def build_report(
     total_tokens = sum(
         int(group.get("estimated_tokens") or 0) for group in groups.values()
     )
+    runtime_usage = build_runtime_usage_summary(work_dir, cost_config)
     return {
         "version": 1,
         "kind": "cost_observation_report",
@@ -444,6 +544,7 @@ def build_report(
             "groups": groups,
         },
         "cost_estimate": build_cost_estimate(groups, cost_config),
+        "runtime_usage": runtime_usage,
         "artifacts": {
             "upstream_artifacts": upstream_files,
             "batch_contexts": batch_contexts,
@@ -488,6 +589,15 @@ def main() -> int:
     else:
         missing = ", ".join(cost_estimate.get("missing_required_inputs", []))
         print(f"INFO cost_estimate not_estimated missing={missing}")
+    runtime_usage = report.get("runtime_usage") or {}
+    if runtime_usage.get("available"):
+        print(
+            f"INFO runtime_usage tokens={runtime_usage['total_tokens']} "
+            f"local_calls={runtime_usage['local_api_calls']} "
+            f"remote_calls={runtime_usage['remote_api_calls']} "
+            f"out_saved_pct={runtime_usage['slim_output_saved_pct']} "
+            f"observed_remote_usd={runtime_usage['observed_remote_usd']}"
+        )
     return 0
 
 

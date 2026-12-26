@@ -31,6 +31,7 @@ from smoke_checks import (
     checks_subtitle_candidates,
     checks_subtitles,
     checks_terminology,
+    checks_translate_batch,
 )
 from smoke_checks.common import ROOT, SCRIPTS_DIR, SmokeCheck
 
@@ -50,6 +51,7 @@ CHECK_MODULES = [
     checks_divergence_render,
     checks_paren_reflow,
     checks_subtitle_candidates,
+    checks_translate_batch,
 ]
 
 
@@ -98,8 +100,19 @@ def main() -> int:
         )
 
     ruff = shutil.which("ruff")
+    if not ruff:
+        venv_ruff = Path(sys.executable).parent / "ruff"
+        if venv_ruff.exists():
+            ruff = str(venv_ruff)
     if ruff:
-        ok = run_check("ruff", [ruff, "check", str(SCRIPTS_DIR)], env=env) and ok
+        ok = (
+            run_check(
+                "ruff",
+                [ruff, "check", "--select", "E4,E7,E9,F", str(SCRIPTS_DIR)],
+                env=env,
+            )
+            and ok
+        )
     else:
         print("WARN ruff not installed; skipped lint", flush=True)
 
