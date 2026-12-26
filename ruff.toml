@@ -1,3 +1,5 @@
+# Python floor for this repo is 3.9; CI runs the same checks on 3.9 and 3.11
+# (see .github/workflows/ci.yml and README "Development Checks").
 target-version = "py39"
 
 [lint]

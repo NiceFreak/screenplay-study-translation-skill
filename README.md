@@ -259,6 +259,8 @@ scripts/                    # 抽取、扫描、打包、瘦身跑批、校验�
 
 ## Development Checks
 
+需要 Python 3.9 及以上。CI 在 3.9 与 3.11 上跑下面同一套检查，`ruff.toml` 的 `target-version = "py39"` 与这个下限一致。依赖用 `python3 -m pip install -r requirements.txt` 安装，然后运行：
+
 ```bash
 python3 scripts/smoke.py
 python3 -m compileall scripts
